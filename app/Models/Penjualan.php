@@ -2,18 +2,21 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Penjualan extends Model
 {
-    use HasFactory;
-
-    // Daftarkan semua kolom agar diizinkan menyimpan data oleh Laravel
     protected $fillable = [
+        'invoice',
         'nama_pasien',
-        'nama_obat',
-        'jumlah',
-        'total_harga'
+        'total_harga',
+        'status_pembayaran',
+        'kasir',
+        'catatan'
     ];
+
+    public function detail()
+    {
+        return $this->hasMany(DetailPenjualan::class, 'penjualan_id');
+    }
 }

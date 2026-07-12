@@ -3,7 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AntrianController;
 use App\Http\Controllers\LoginController;
-
+use App\Http\Controllers\DashboardController;
 
 
 Route::get('/login', [LoginController::class, 'loginForm'])->name('login');
@@ -22,10 +22,10 @@ Route::middleware(['auth'])->group(function () {
 
   
 
-    Route::get('/dashboard', function () {
-        return view('dashboard');
-    })->name('dashboard');
-
+    Route::get('/dashboard', [
+    AntrianController::class,
+    'dashboard'
+])->name('dashboard');
    
     Route::get('/antrian', [AntrianController::class, 'index']);
     Route::post('/antrian', [AntrianController::class, 'store']);
@@ -46,6 +46,10 @@ Route::middleware(['auth'])->group(function () {
         'simpanPenjualan'
     ]);
 
+    Route::get('/penjualan/konfirmasi/{id}', [
+    AntrianController::class,
+    'konfirmasiPembayaran'
+    ]);
 
     Route::get('/riwayat', [
         AntrianController::class,

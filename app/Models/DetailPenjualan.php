@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use App\Models\Obat;
 
 class DetailPenjualan extends Model
 {
@@ -11,18 +10,16 @@ class DetailPenjualan extends Model
         'penjualan_id',
         'obat_id',
         'qty',
-        'harga',
+        'subtotal'
     ];
 
-    // 🔥 relasi ke obat
-    public function obat()
-    {
-        return $this->belongsTo(Obat::class);
-    }
-
-    // 🔥 relasi ke penjualan (opsional tapi bagus)
     public function penjualan()
     {
         return $this->belongsTo(Penjualan::class);
+    }
+
+    public function obat()
+    {
+        return $this->belongsTo(Obat::class);
     }
 }

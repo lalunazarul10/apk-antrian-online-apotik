@@ -7,25 +7,24 @@
 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:20px;">
 
     <div class="card dashboard-card">
-        <h3>Total Obat</h3>
-        <h1>120</h1>
-    </div>
+    <h3>Total Obat</h3>
+    <h1>{{ $totalObat }}</h1>
+</div>
 
-    <div class="card dashboard-card">
-        <h3>Total Penjualan</h3>
-        <h1>80</h1>
-    </div>
+<div class="card dashboard-card">
+    <h3>Total Penjualan</h3>
+    <h1>{{ $totalPenjualan }}</h1>
+</div>
 
-    <div class="card dashboard-card">
-        <h3>Total Antrian</h3>
-        <h1>25</h1>
-    </div>
+<div class="card dashboard-card">
+    <h3>Total Antrian</h3>
+    <h1>{{ $totalAntrian }}</h1>
+</div>
 
-    <div class="card dashboard-card">
-        <h3>Obat Habis</h3>
-        <h1>5</h1>
-    </div>
-
+<div class="card dashboard-card">
+    <h3>Obat Habis</h3>
+    <h1>{{ $obatHabis }}</h1>
+</div>
 </div>
 
 <style>

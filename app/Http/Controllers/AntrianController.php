@@ -6,88 +6,129 @@ use Illuminate\Http\Request;
 use App\Models\Antrian;
 use App\Models\Obat;
 use App\Models\Penjualan;
-use Carbon\Carbon; // Ditambahkan untuk kebutuhan reset nomor antrean otomatis setiap hari
+use Carbon\Carbon;
+use App\Models\DetailPenjualan;
 
 class AntrianController extends Controller
 {
     // =========================================================================
-    // 1. FITUR ANTRIAN (Sisi Pasien) - UPDATE: Estimasi Waktu Tunggu & Reset Harian
+    // 1. FITUR ANTRIAN (Sisi Pasien)
     // =========================================================================
     public function index()
     {
-        // Ambil tanggal hari ini (Format: YYYY-MM-DD)
         $hariIni = Carbon::today()->toDateString();
 
-        // Ambil semua antrian aktif hari ini untuk kalkulasi waktu tunggu pasien
         $antrianAktif = Antrian::whereDate('created_at', $hariIni)
-                                ->whereIn('status', ['Pending', 'Diproses'])
-                                ->orderBy('id', 'asc')
-                                ->get();
+            ->whereIn('status', ['Pending', 'Diproses'])
+            ->orderBy('id')
+            ->get();
 
-        // Hitung estimasi waktu tunggu (Antrean terdepan = 0 menit, berikutnya kelipatan 10 menit)
         foreach ($antrianAktif as $index => $pasien) {
             $pasien->estimasi_tunggu = $index * 10;
         }
 
-        return view('antrian', compact('antrianAktif')); 
+        $obats = Obat::where('stok', '>', 0)->get();
+
+        return view('antrian', compact('antrianAktif', 'obats'));
     }
 
-    public function store(Request $request)
+   public function store(Request $request)
     {
         $request->validate([
             'nama_pasien' => 'required',
-            'keluhan' => 'required'
+            'jenis_pembelian' => 'required',
+            'foto_resep' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+            'nama_obat' => 'nullable|array',
+            'nama_obat.*' => 'nullable|string',
+            'jumlah' => 'nullable|array',
+            'jumlah.*' => 'nullable|integer|min:1',
+            'keluhan' => 'nullable'
         ]);
 
         $hariIni = Carbon::today()->toDateString();
 
-        // Cari antrian terakhir khusus di HARI INI saja
         $antrianTerakhir = Antrian::whereDate('created_at', $hariIni)
-                                  ->orderBy('id', 'desc')
-                                  ->first();
+            ->latest()
+            ->first();
 
-        if ($antrianTerakhir) {
-            // Ambil angka asli dari nomor antrean terakhir (misal dari APT-004 mengambil angka 4)
-            $angkaTerakhir = (int) substr($antrianTerakhir->nomor_antrian, 4);
-            $nomorBaru = $angkaTerakhir + 1;
-        } else {
-            // JIKA HARI INI BELUM ADA ANTRIAN SAMA SEKALI, OTOMATIS RESET MULAI DARI 1
-            $nomorBaru = 1;
-        }
+        $nomorBaru = $antrianTerakhir
+            ? ((int) substr($antrianTerakhir->nomor_antrian, 4)) + 1
+            : 1;
 
         $nomor = 'APT-' . str_pad($nomorBaru, 3, '0', STR_PAD_LEFT);
 
+        $fotoResep = null;
+        if ($request->hasFile('foto_resep')) {
+            $fotoResep = $request->file('foto_resep')->store('resep', 'public');
+        }
+
+        // =========================================================================
+        // PERBAIKAN: GABUNGKAN NAMA DAN JUMLAH OBAT SUPAYA TIDAK ERROR INT
+        // =========================================================================
+        $arrayObatText = null;
+        $totalBanyaknyaObat = 0; // Menggantikan teks gabungan agar tetap berupa angka murni (INT)
+
+        if ($request->jenis_pembelian == 'tanpa_resep' && $request->has('nama_obat')) {
+            $gabungNamaDanQty = [];
+
+            foreach ($request->nama_obat as $index => $obatId) {
+                if (!empty($obatId)) {
+                    $dataObat = Obat::find($obatId);
+                    if ($dataObat) {
+                        $qty = $request->jumlah[$index] ?? 1;
+                        
+                        // Satukan format menjadi teks: "Nama Obat (Jumlah Qty)"
+                        $gabungNamaDanQty[] = $dataObat->nama_obat . " (" . $qty . " Pcs)";
+                        
+                        // Tambahkan jumlahnya ke total hitungan item
+                        $totalBanyaknyaObat += $qty;
+                    }
+                }
+            }
+
+            if (!empty($gabungNamaDanQty)) {
+                // Menghasilkan string: "Paracetamol (2 Pcs), Amoxicillin (1 Pcs)"
+                $arrayObatText = implode(', ', $gabungNamaDanQty);
+            }
+        }
+
+        // Simpan data langsung ke database
         $antrian = Antrian::create([
-            'nomor_antrian' => $nomor,
-            'nama_pasien' => $request->nama_pasien,
-            'keluhan' => $request->keluhan,
-            'status' => 'Pending' 
+            'nomor_antrian'     => $nomor,
+            'nama_pasien'       => $request->nama_pasien,
+            'jenis_pembelian'   => $request->jenis_pembelian,
+            'foto_resep'        => $fotoResep,
+            'nama_obat'         => $arrayObatText,       // Kolom teks yang menyimpan detail nama & jumlah
+            'jumlah'            => $totalBanyaknyaObat,  // Kolom INT diisi dengan angka total (Aman dari error!)
+            'keluhan'           => $request->keluhan,
+            'status'            => 'Pending'
         ]);
 
-        // Cukup kembalikan info nomor baru. Daftar tabel di bawahnya otomatis 
-        // akan di-handle dengan bersih oleh fungsi index() setelah redirect ini selesai.
         return redirect('/antrian')->with([
-            'success' => 'Nomor antrean berhasil diambil!',
-            'nomor_baru' => $antrian->nomor_antrian,
-            'nama_baru' => $antrian->nama_pasien,
+            'success'     => 'Nomor antrean berhasil diambil!',
+            'nomor_baru'  => $antrian->nomor_antrian,
+            'nama_baru'   => $antrian->nama_pasien,
             'status_baru' => $antrian->status
         ]);
     }
-
     // =========================================================================
-    // 2. FITUR DATA OBAT (Stok Tersedia vs Sudah Dibeli) - UPDATE: Obat Habis Tetap Muncul
+    // =========================================================================
+    // 2. FITUR DATA OBAT
     // =========================================================================
     public function indexObat()
     {
-        // Menggunakan Obat::all() agar obat yang stoknya 0 (habis) tetap tampil di tabel
+        // Mengambil semua data obat untuk stok
         $stokTersedia = Obat::all();
+        
+        // Mengambil data obat yang kolom 'terjual'-nya lebih dari 0
         $sudahDibeli = Obat::where('terjual', '>', 0)->get();
 
+        // Mengarahkan ke file view data_obat.blade.php
         return view('data_obat', compact('stokTersedia', 'sudahDibeli'));
     }
 
     // =========================================================================
-    // 3. FITUR PENJUALAN (Menampilkan Hasil Transaksi Pasien)
+    // 3. FITUR PENJUALAN
     // =========================================================================
     public function indexPenjualan()
     {
@@ -97,15 +138,21 @@ class AntrianController extends Controller
     }
 
     // =========================================================================
-    // 4. FITUR RIWAYAT (Sisi Admin - Kontrol Keluhan & Status) - UPDATE: Sistem Notifikasi
+    // 4. FITUR RIWAYAT
     // =========================================================================
-    public function indexRiwayat()
-    {
-        $semuaAntrian = Antrian::orderBy('id', 'desc')->get();
-        
-        return view('riwayat', compact('semuaAntrian'));
-    }
+    // =========================================================================
+    // 4. FITUR RIWAYAT (Sisi Admin - Kontrol Keluhan & Status)
+    // =========================================================================
+public function indexRiwayat()
+{
+    $hariIni = Carbon::today();
 
+    $semuaAntrian = Antrian::whereDate('created_at', $hariIni)
+        ->orderBy('id', 'desc')
+        ->get();
+
+    return view('riwayat', compact('semuaAntrian'));
+}
     public function panggil($id)
     {
         $antrian = Antrian::findOrFail($id);
@@ -125,7 +172,7 @@ class AntrianController extends Controller
     }
 
     // =========================================================================
-    // 5. FITUR TAMBAHAN: PROSES PEMBELIAN OBAT PASIEN BARU
+    // 5. FITUR TAMBAHAN
     // =========================================================================
     public function tambahPenjualan()
     {
@@ -135,33 +182,101 @@ class AntrianController extends Controller
         return view('tambah_penjualan', compact('pasienAktif', 'obatTersedia'));
     }
 
-    public function simpanPenjualan(Request $request)
-    {
-        $request->validate([
-            'nama_pasien' => 'required',
-            'id_obat' => 'required',
-            'jumlah' => 'required|integer|min:1'
-        ]);
+  public function simpanPenjualan(Request $request)
+{
+    $request->validate([
+        'nama_pasien' => 'required',
+        'id_obat' => 'required|array',
+        'id_obat.*' => 'exists:obats,id',
+        'jumlah' => 'required|array',
+        'jumlah.*' => 'integer|min:1'
+    ]);
 
-        $obat = Obat::findOrFail($request->id_obat);
+    $grandTotal = 0;
 
-        if ($obat->stok < $request->jumlah) {
-            return redirect()->back()->with('error', 'Stok obat tidak mencukupi! Sisa stok saat ini: ' . $obat->stok);
+    // Cek stok & hitung total
+    foreach ($request->id_obat as $index => $idObat) {
+
+        $obat = Obat::findOrFail($idObat);
+        $qty = $request->jumlah[$index];
+
+        if ($obat->stok < $qty) {
+            return back()->with(
+                'error',
+                'Stok obat '.$obat->nama_obat.' tidak mencukupi.'
+            );
         }
 
-        $totalHarga = $obat->harga * $request->jumlah;
-
-        Penjualan::create([
-            'nama_pasien' => $request->nama_pasien,
-            'nama_obat' => $obat->nama_obat,
-            'jumlah' => $request->jumlah,
-            'total_harga' => $totalHarga
-        ]);
-
-        $obat->stok = $obat->stok - $request->jumlah;
-        $obat->terjual = $obat->terjual + $request->jumlah;
-        $obat->save();
-
-        return redirect('/penjualan')->with('success', 'Transaksi pembelian obat pasien berhasil disimpan!');
+        $grandTotal += $obat->harga * $qty;
     }
+
+    // Simpan nota
+    $penjualan = Penjualan::create([
+        'invoice' => 'INV-'.time(),
+        'nama_pasien' => $request->nama_pasien,
+        'total_harga' => $grandTotal,
+        'status_pembayaran' => 'Belum Lunas'
+    ]);
+
+    // Simpan detail obat
+    foreach ($request->id_obat as $index => $idObat) {
+
+    $obat = Obat::findOrFail($idObat);
+    $qty = $request->jumlah[$index];
+
+    $detail = new DetailPenjualan();
+
+    $detail->penjualan_id = $penjualan->id;
+    $detail->obat_id = $obat->id;
+    $detail->qty = $qty;
+    $detail->subtotal = $obat->harga * $qty;
+
+    $detail->save();
+}
+
+    return redirect('/penjualan')
+        ->with('success', 'Nota pembayaran berhasil dibuat.');
+}
+public function konfirmasiPembayaran($id)
+{
+    $penjualan = Penjualan::with('detail.obat')->findOrFail($id);
+
+    foreach ($penjualan->detail as $detail) {
+
+        $obat = $detail->obat;
+
+        if ($obat) {
+
+            $obat->stok -= $detail->qty;
+            $obat->terjual += $detail->qty;
+
+            $obat->save();
+        }
+    }
+
+    $penjualan->status_pembayaran = 'Lunas';
+    $penjualan->save();
+
+    return redirect('/penjualan')->with(
+        'success',
+        'Pembayaran berhasil dikonfirmasi.'
+    );
+}
+public function dashboard()
+{
+    $totalObat = Obat::count();
+
+    $totalPenjualan = Penjualan::count();
+
+    $totalAntrian = Antrian::count();
+
+    $obatHabis = Obat::where('stok', '<=', 0)->count();
+
+    return view('dashboard', compact(
+        'totalObat',
+        'totalPenjualan',
+        'totalAntrian',
+        'obatHabis'
+    ));
+}
 }

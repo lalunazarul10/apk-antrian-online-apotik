@@ -9,11 +9,29 @@ class Antrian extends Model
 {
     use HasFactory;
 
-    // Ini adalah baris paling penting untuk mengizinkan input data dari form!
     protected $fillable = [
+
         'nomor_antrian',
+
         'nama_pasien',
+
+        'jenis_pembelian',
+
+        'foto_resep',
+
+        'nama_obat',
+
+        'jumlah',
+
         'keluhan',
-        'status',
+
+        'status'
+
     ];
+
+    // Relasi ke tabel penjualan
+    public function penjualan()
+    {
+        return $this->hasOne(Penjualan::class);
+    }
 }

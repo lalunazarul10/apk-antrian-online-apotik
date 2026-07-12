@@ -10,22 +10,52 @@ return new class extends Migration
      * Run the migrations.
      */
     public function up(): void
-    {
-        Schema::create('antrians', function (Blueprint $table) {
-            $table->id();
-            $table->string('nomor_antrian');
-            $table->string('nama_pasien');
-            $table->text('keluhan')->nullable();
-            $table->enum('status', ['Pending', 'Diproses', 'Selesai'])->default('Pending');
-            $table->timestamps();
-        });
-    }
+{
+    Schema::create('antrians', function (Blueprint $table) {
 
-    /**
-     * Reverse the migrations.
-     */
-    public function down(): void
-    {
-        Schema::dropIfExists('antrians');
-    }
+        $table->id();
+
+        // Nomor antrean
+        $table->string('nomor_antrian');
+
+        // Data pasien
+        $table->string('nama_pasien');
+
+        // Jenis pembelian
+        // resep / tanpa_resep
+        $table->enum(
+            'jenis_pembelian',
+            ['resep', 'tanpa_resep']
+        );
+
+        // Upload foto resep
+        $table->string('foto_resep')
+              ->nullable();
+
+        // Nama obat
+        $table->string('nama_obat')
+              ->nullable();
+
+        // Jumlah obat
+        $table->integer('jumlah')
+              ->nullable();
+
+        // Keluhan pasien
+        $table->text('keluhan')
+              ->nullable();
+
+        // Status antrean
+        $table->enum(
+            'status',
+            [
+                'Pending',
+                'Diproses',
+                'Selesai'
+            ]
+        )->default('Pending');
+
+        $table->timestamps();
+
+    });
+}
 };

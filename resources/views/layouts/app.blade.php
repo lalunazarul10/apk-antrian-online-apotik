@@ -4,9 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Apotik Online</title>
+
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
+
     <style>
-       <style>
 
     html, body{
     height:100%;
@@ -16,7 +19,7 @@ body{
     margin:0;
     font-family:Arial;
 
-    background:url('/img/jol.jpg') no-repeat center center fixed;
+    background:url('/img/rul.jpg') no-repeat center center fixed;
     background-size:cover;
 }
 
@@ -108,9 +111,33 @@ textarea::placeholder{
 .btn-danger{
     border:none;
 }
+/* Select2 */
+.select2-container {
+    width: 100% !important;
+}
+
+.select2-container--default .select2-selection--single {
+    height: 38px;
+    padding-top: 4px;
+    border: 1px solid #374151;
+    background: #1f2937;
+    color: white;
+}
+
+.select2-container--default .select2-selection__rendered {
+    color: white;
+}
+
+.select2-dropdown {
+    background: #1f2937;
+    color: white;
+}
+
+.select2-results__option {
+    color: white;
+}
 
 </style>
-    </style>
 </head>
 <body>
 <div class="container-fluid">
@@ -123,9 +150,10 @@ textarea::placeholder{
         📋 Antrian
     </a>
 
-    <a class="{{ Request::is('data-obat') ? 'active' : '' }}" href="/data-obat">
-        💊 Data Obat
-    </a>
+    <a class="{{ Request::is('data-obat') ? 'active' : '' }}"
+   href="{{ url('/data-obat') }}">
+    💊 Data Obat
+</a>
 
     <a class="{{ Request::is('penjualan') ? 'active' : '' }}" href="/penjualan">
         💰 Penjualan
@@ -154,5 +182,19 @@ textarea::placeholder{
         </div>
     </div>
 </div>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+$(document).ready(function () {
+    $('.pilih-obat').select2({
+        placeholder: '-- Pilih Obat --',
+        width: '100%'
+    });
+});
+</script>
+
 </body>
 </html>
